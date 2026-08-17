@@ -1,0 +1,68 @@
+/* Cambio 2: contador de pérdida de foco visible durante el intento. */
+.local-quiz-tools-focus-badge {
+    position: fixed;
+    right: 1rem;
+    bottom: 1rem;
+    z-index: 1080;
+    padding: 0.35rem 0.75rem;
+    border-radius: 999px;
+    background: #8f3a00;
+    color: #fff;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    line-height: 1.3;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+    pointer-events: none;
+}
+
+/* Cambio 1: panel del asistente de calificación con IA. */
+.local-quiz-tools-ai {
+    border-left: 3px solid #0f6cbf;
+    background: #f8f9fa;
+}
+
+.local-quiz-tools-ai-feedback {
+    border-left: 3px solid #ced4da;
+    font-style: italic;
+}
+
+.local-quiz-tools-ai-status:empty {
+    display: none;
+}
+
+/* Cambio 2 (lectura): conteo de foco en las pantallas del docente. */
+.local-quiz-tools-focus-cell,
+.local-quiz-tools-focus-header {
+    text-align: center;
+    white-space: nowrap;
+}
+
+.local-quiz-tools-focus-over {
+    font-weight: 700;
+    color: #a91d1d;
+}
+
+/* Resaltado del intento que supera el umbral (por defecto, más de 3). */
+tr.local-quiz-tools-focus-alert > td,
+tr.local-quiz-tools-focus-alert > th {
+    background-color: #fdecea;
+}
+
+tr.local-quiz-tools-focus-alert {
+    box-shadow: inset 3px 0 0 0 #a91d1d;
+}
+
+.local-quiz-tools-focus-flag {
+    font-size: 0.75rem;
+    vertical-align: middle;
+}
+
+/* Cambio 1: el panel arranca solo, así que el estado de carga tiene que
+   ocupar sitio desde el principio y no hacer saltar la página. */
+.local-quiz-tools-ai .card-body {
+    min-height: 3.25rem;
+}
+
+.local-quiz-tools-ai-status[aria-busy="true"] {
+    font-style: italic;
+}

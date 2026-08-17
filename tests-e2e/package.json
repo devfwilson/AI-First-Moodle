@@ -1,0 +1,25 @@
+{
+  "name": "moodle-quiz-e2e",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Suite E2E Playwright — Fase 5 (mod_quiz + 4 cambios del mes)",
+  "scripts": {
+    "seed": "tsx src/run-seed.ts",
+    "test": "playwright test",
+    "teardown": "tsx src/run-teardown.ts",
+    "inspect": "tsx src/run-inspect.ts",
+    "test:demo": "playwright test specs/00-demo-four-changes.spec.ts",
+    "test:scope": "playwright test specs/01 specs/04 specs/05 specs/06 specs/08",
+    "test:headed": "playwright test --headed",
+    "typecheck": "tsc --noEmit",
+    "report": "playwright show-report",
+    "postinstall": "playwright install chromium"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.54.2",
+    "@types/node": "^22.17.0",
+    "dotenv": "^16.6.1",
+    "tsx": "^4.20.3",
+    "typescript": "^5.9.2"
+  }
+}

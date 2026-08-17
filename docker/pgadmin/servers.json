@@ -1,0 +1,32 @@
+{
+  "Servers": {
+    "1": {
+      "Name": "Moodle PostgreSQL",
+      "Group": "Prueba Tecnica",
+      "Host": "postgres",
+      "Port": 5432,
+      "MaintenanceDB": "moodle",
+      "Username": "moodle",
+      "Comment": "Base de datos de Moodle. La contrasena se toma de /pgadmin-cfg/pgpass.",
+      "ConnectionParameters": {
+        "sslmode": "prefer",
+        "connect_timeout": 10,
+        "passfile": "/pgadmin-cfg/pgpass"
+      }
+    },
+    "2": {
+      "Name": "PostgreSQL (superusuario)",
+      "Group": "Prueba Tecnica",
+      "Host": "postgres",
+      "Port": 5432,
+      "MaintenanceDB": "postgres",
+      "Username": "postgres",
+      "Comment": "Acceso con el superusuario, para inspeccionar cualquier base.",
+      "ConnectionParameters": {
+        "sslmode": "prefer",
+        "connect_timeout": 10,
+        "passfile": "/pgadmin-cfg/pgpass"
+      }
+    }
+  }
+}

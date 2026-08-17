@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<XMLDB PATH="mod/quiz/accessrule/gracepenalty/db" VERSION="2026081601"
+    COMMENT="XMLDB file for the quizaccess_gracepenalty subplugin (Cambio 4)."
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:noNamespaceSchemaLocation="../../../../../lib/xmldb/xmldb.xsd"
+>
+  <TABLES>
+    <TABLE NAME="quizaccess_gracepenalty" COMMENT="Ajuste por cuestionario de la prorroga penalizada. Una fila por quiz que tenga la regla configurada; si no hay fila, la regla esta apagada para ese quiz.">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="quizid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false" COMMENT="Clave ajena a quiz.id."/>
+        <FIELD NAME="enabled" TYPE="int" LENGTH="1" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="1 = prorrogar el intento tras el limite de tiempo y penalizar la entrega."/>
+        <FIELD NAME="graceperiod" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="300" SEQUENCE="false" COMMENT="Segundos de prorroga tras el limite de tiempo. Durante ese margen el alumno SIGUE respondiendo; al agotarse, el intento se auto-envia. Es del plugin, no el quiz.graceperiod nativo."/>
+        <FIELD NAME="penaltypercent" TYPE="number" LENGTH="6" DECIMALS="3" NOTNULL="true" DEFAULT="10" SEQUENCE="false" COMMENT="Porcentaje a descontar. En modo progresivo es el porcentaje POR minuto de retraso."/>
+        <FIELD NAME="penaltymode" TYPE="char" LENGTH="20" NOTNULL="true" DEFAULT="fixed" SEQUENCE="false" COMMENT="fixed = descuento unico; progressive = descuento por cada minuto empezado de retraso."/>
+        <FIELD NAME="maxpenalty" TYPE="number" LENGTH="6" DECIMALS="3" NOTNULL="true" DEFAULT="100" SEQUENCE="false" COMMENT="Tope del descuento acumulado, en porcentaje. Solo aplica en modo progresivo."/>
+        <FIELD NAME="usermodified" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="timemodified" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+        <KEY NAME="quizid" TYPE="foreign-unique" FIELDS="quizid" REFTABLE="quiz" REFFIELDS="id"/>
+      </KEYS>
+    </TABLE>
+    <TABLE NAME="quizaccess_gracepenalty_att" COMMENT="Bitacora por intento: cuanto se descontó, sobre que nota bruta y por que. Es la fuente de verdad para poder mostrar el desglose al alumno, reconciliar tras un recalculo del core y revertir sin perder el original.">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="attemptid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false" COMMENT="Clave ajena a quiz_attempts.id."/>
+        <FIELD NAME="quizid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false" COMMENT="Clave ajena a quiz.id. Desnormalizado para poder consultar por cuestionario sin JOIN."/>
+        <FIELD NAME="userid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false" COMMENT="Clave ajena a user.id. Desnormalizado por el mismo motivo."/>
+        <FIELD NAME="becameoverdue" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Momento en que el intento paso a estado overdue. 0 si no lo observamos."/>
+        <FIELD NAME="secondslate" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Segundos transcurridos entre el vencimiento del intento y la entrega."/>
+        <FIELD NAME="penaltypercent" TYPE="number" LENGTH="6" DECIMALS="3" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Porcentaje efectivamente aplicado (ya con el tope resuelto)."/>
+        <FIELD NAME="rawsumgrades" TYPE="number" LENGTH="10" DECIMALS="5" NOTNULL="false" SEQUENCE="false" COMMENT="sumgrades que calculo el core ANTES de nuestro descuento."/>
+        <FIELD NAME="penalizedsumgrades" TYPE="number" LENGTH="10" DECIMALS="5" NOTNULL="false" SEQUENCE="false" COMMENT="sumgrades que dejamos escrito en quiz_attempts. Sirve de centinela para detectar recalculos del core."/>
+        <FIELD NAME="timeapplied" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Ultima vez que se aplico o reaplicó el descuento. 0 = fila solo marcada como overdue, sin descuento todavia."/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+        <KEY NAME="attemptid" TYPE="foreign-unique" FIELDS="attemptid" REFTABLE="quiz_attempts" REFFIELDS="id"/>
+        <KEY NAME="quizid" TYPE="foreign" FIELDS="quizid" REFTABLE="quiz" REFFIELDS="id"/>
+        <KEY NAME="userid" TYPE="foreign" FIELDS="userid" REFTABLE="user" REFFIELDS="id"/>
+      </KEYS>
+      <INDEXES>
+        <INDEX NAME="quizid-userid" UNIQUE="false" FIELDS="quizid, userid"/>
+      </INDEXES>
+    </TABLE>
+  </TABLES>
+</XMLDB>

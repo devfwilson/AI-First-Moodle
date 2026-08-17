@@ -1,0 +1,19 @@
+{
+  "name": "moodle-webhook-receiver",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Receptor del webhook de resultados de local_quiz_tools (Cambio 3). Imprime el payload recibido y responde 200 OK.",
+  "main": "index.js",
+  "type": "commonjs",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node index.js",
+    "dev": "node --watch index.js"
+  },
+  "dependencies": {
+    "express": "^4.21.2"
+  },
+  "license": "GPL-3.0-or-later"
+}

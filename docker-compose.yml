@@ -1,0 +1,301 @@
+# ============================================================================
+#  Prueba Tecnica - Moodle  |  Stack local de desarrollo
+#
+#  Servicios:
+#    postgres          -> PostgreSQL 17.5 (Bitnami legacy)      :5432
+#    moodle            -> Moodle 5.0.2    (Bitnami legacy)      :8080 / :8443
+#    pgadmin           -> pgAdmin 4 9.17  (imagen oficial)      :5050
+#    pgadmin-init      -> job efimero: genera el .pgpass con permisos 0600
+#    webhook-receiver  -> Node 22 + Express (Cambio 3)          :3000
+#    moodle-cron       -> OPCIONAL (profile "cron"). La imagen de Bitnami ya
+#                         arranca su propio cron, asi que no se levanta.
+#
+#  Arranque:  docker compose up -d
+#  Reset:     docker compose down -v
+# ============================================================================
+
+services:
+
+  # ---------------------------------------------------------------------------
+  # Base de datos
+  # ---------------------------------------------------------------------------
+  postgres:
+    image: ${POSTGRES_IMAGE}
+    container_name: moodle-postgres
+    restart: unless-stopped
+    environment:
+      # Usuario/BD de la aplicacion (Bitnami los crea en el primer arranque)
+      POSTGRESQL_DATABASE: ${POSTGRES_DB}
+      POSTGRESQL_USERNAME: ${POSTGRES_USER}
+      POSTGRESQL_PASSWORD: ${POSTGRES_PASSWORD}
+      # Superusuario "postgres", util para inspeccionar desde pgAdmin
+      POSTGRESQL_POSTGRES_PASSWORD: ${POSTGRES_SUPERUSER_PASSWORD}
+      # Moodle exige UTF8
+      POSTGRESQL_INITDB_ARGS: "--encoding=UTF8 --lc-collate=C --lc-ctype=C"
+      ALLOW_EMPTY_PASSWORD: "no"
+    ports:
+      - "${POSTGRES_PORT}:5432"
+    volumes:
+      - postgres_data:/bitnami/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB} -h 127.0.0.1"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+    networks:
+      - moodle-net
+
+  # ---------------------------------------------------------------------------
+  # Moodle (se autoinstala en el primer arranque contra PostgreSQL)
+  # ---------------------------------------------------------------------------
+  moodle:
+    image: ${MOODLE_IMAGE}
+    container_name: moodle-app
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      # ---- Conexion a la base de datos ----
+      MOODLE_DATABASE_TYPE: pgsql
+      MOODLE_DATABASE_HOST: postgres
+      MOODLE_DATABASE_PORT_NUMBER: "5432"
+      MOODLE_DATABASE_NAME: ${POSTGRES_DB}
+      MOODLE_DATABASE_USER: ${POSTGRES_USER}
+      MOODLE_DATABASE_PASSWORD: ${POSTGRES_PASSWORD}
+      # ---- Bootstrap del sitio y del admin ----
+      MOODLE_USERNAME: ${MOODLE_ADMIN_USER}
+      MOODLE_PASSWORD: ${MOODLE_ADMIN_PASSWORD}
+      MOODLE_EMAIL: ${MOODLE_ADMIN_EMAIL}
+      MOODLE_SITE_NAME: ${MOODLE_SITE_NAME}
+      MOODLE_LANG: es
+      # wwwroot = http://localhost:8080  (debe coincidir con el puerto publicado)
+      MOODLE_HOST: localhost:${MOODLE_PORT}
+      MOODLE_REVERSEPROXY: "no"
+      MOODLE_SSLPROXY: "no"
+      MOODLE_SKIP_BOOTSTRAP: "no"
+      ALLOW_EMPTY_PASSWORD: "no"
+      # ---- Cambio 1: credenciales de Gemini ----
+      #
+      # La key vive UNA sola vez, en el .env de la raiz (API_KEY_GEMINI).
+      # Compose la lee de ahi y la mete en el contenedor; el hook
+      # 20-quiz-tools-webhook.sh la escribe en local_quiz_tools/geminiapikey
+      # durante el arranque.
+      #
+      # Sin estas dos lineas el plugin arrancaba con la key VACIA y
+      # cli/diagnose.php marcaba [FALLA] en "API key de Gemini configurada":
+      # el .env no llegaba al contenedor por ningun camino.
+      #
+      # El `:-` deja el valor vacio si la variable no esta definida, para que
+      # `docker compose up` no aborte en una maquina sin key.
+      LQT_GEMINI_API_KEY: ${API_KEY_GEMINI:-}
+      # Opcional: fija el modelo desde el .env. Vacio = el default del plugin.
+      LQT_GEMINI_MODEL: ${GEMINI_MODEL:-}
+      # ---- PHP: Moodle 5 pide >=256M; damos aire para el QA con Playwright ----
+      PHP_MEMORY_LIMIT: 512M
+      PHP_MAX_EXECUTION_TIME: "300"
+      PHP_POST_MAX_SIZE: 100M
+      PHP_UPLOAD_MAX_FILESIZE: 100M
+      # Logs verbosos del entrypoint (util para depurar el primer arranque)
+      BITNAMI_DEBUG: "true"
+    ports:
+      - "${MOODLE_PORT}:8080"
+      - "${MOODLE_SSL_PORT}:8443"
+    volumes:
+      # dirroot y moodledata persistidos por Bitnami
+      - moodle_data:/bitnami/moodle
+      - moodledata_data:/bitnami/moodledata
+      # Codigo de NUESTROS plugins, montado FUERA del dirroot a proposito.
+      # (ver docker/moodle/init/10-link-plugins.sh y el README)
+      - ./plugins:/plugins
+      # Scripts PHP del seeder/teardown E2E (Fase 5). Fuera del dirroot.
+      - ./tests-e2e/php:/e2e-php:ro
+      # Hook oficial de Bitnami: se ejecuta despues de instalar Moodle.
+      # 10-link-plugins.sh enlaza los plugins.
+      # 20-quiz-tools-webhook.sh instala el plugin en la BD y deja el Cambio 3
+      # configurado (URL del webhook + seguridad de cURL). Sin pasos manuales.
+      - ./docker/moodle/init:/docker-entrypoint-init.d:ro
+    healthcheck:
+      # El healthcheck anterior (curl a /login/index.php) NUNCA pasaba: el
+      # contenedor se quedaba "unhealthy" para siempre aunque el sitio
+      # respondiera perfectamente en el navegador. Nadie lo noto porque ningun
+      # servicio dependia de su salud; en cuanto se agrego un `depends_on:
+      # service_healthy`, el fallo latente tumbo el `docker compose up`.
+      #
+      # $CFG->wwwroot es http://localhost:8080, asi que pedir 127.0.0.1 dispara
+      # el aviso de "wwwrootmismatch" de Moodle en vez de la pagina de login.
+      #
+      # Este chequeo no usa HTTP: comprueba las dos cosas que de verdad
+      # importan, y las comprueba con herramientas que la imagen garantiza.
+      #   1. Moodle puede hablar con la base de datos (cfg.php lee un ajuste).
+      #   2. Apache acepta conexiones en el 8080 (/dev/tcp de bash).
+      test:
+        - CMD
+        - bash
+        - -c
+        - php /bitnami/moodle/admin/cli/cfg.php --name=siteidentifier > /dev/null 2>&1 && exec 3<>/dev/tcp/127.0.0.1/8080
+      interval: 15s
+      timeout: 10s
+      retries: 40
+      start_period: 180s
+    networks:
+      - moodle-net
+
+  # ---------------------------------------------------------------------------
+  # Job efimero: escribe el .pgpass con permisos 0600 y owner pgadmin (uid 5050)
+  # Sin esto libpq ignora el archivo y pgAdmin pediria la contrasena a mano.
+  # ---------------------------------------------------------------------------
+  pgadmin-init:
+    image: busybox:1.36
+    container_name: moodle-pgadmin-init
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_SUPERUSER_PASSWORD: ${POSTGRES_SUPERUSER_PASSWORD}
+    volumes:
+      - pgadmin_cfg:/cfg
+    command:
+      - /bin/sh
+      - -c
+      - |
+        printf 'postgres:5432:*:%s:%s\n' "$$POSTGRES_USER" "$$POSTGRES_PASSWORD"  > /cfg/pgpass
+        printf 'postgres:5432:*:postgres:%s\n' "$$POSTGRES_SUPERUSER_PASSWORD"   >> /cfg/pgpass
+        chmod 600 /cfg/pgpass
+        chown 5050:5050 /cfg/pgpass
+        echo "[pgadmin-init] pgpass generado:" && ls -l /cfg/pgpass
+    restart: "no"
+    networks:
+      - moodle-net
+
+  # ---------------------------------------------------------------------------
+  # pgAdmin 4 (gestor visual de PostgreSQL)
+  # ---------------------------------------------------------------------------
+  pgadmin:
+    image: ${PGADMIN_IMAGE}
+    container_name: moodle-pgadmin
+    restart: unless-stopped
+    depends_on:
+      pgadmin-init:
+        condition: service_completed_successfully
+      postgres:
+        condition: service_healthy
+    environment:
+      PGADMIN_DEFAULT_EMAIL: ${PGADMIN_EMAIL}
+      PGADMIN_DEFAULT_PASSWORD: ${PGADMIN_PASSWORD}
+      # Permite la contrasena corta "admin" (el minimo por defecto son 6 chars)
+      PGADMIN_CONFIG_PASSWORD_LENGTH_MIN: "1"
+      # No validar que el dominio del email exista (entorno offline)
+      PGADMIN_CONFIG_CHECK_EMAIL_DELIVERABILITY: "False"
+      # Sin master password: el servidor precargado queda usable de inmediato
+      PGADMIN_CONFIG_MASTER_PASSWORD_REQUIRED: "False"
+      PGADMIN_CONFIG_SERVER_MODE: "True"
+      PGADMIN_CONFIG_UPGRADE_CHECK_ENABLED: "False"
+      PGADMIN_DISABLE_POSTFIX: "True"
+      PGADMIN_LISTEN_PORT: "80"
+    ports:
+      - "${PGADMIN_PORT}:80"
+    volumes:
+      - pgadmin_data:/var/lib/pgadmin
+      - pgadmin_cfg:/pgadmin-cfg
+      # Servidor "Moodle PostgreSQL" precargado en el arbol de conexiones
+      - ./docker/pgadmin/servers.json:/pgadmin4/servers.json:ro
+    networks:
+      - moodle-net
+
+  # ---------------------------------------------------------------------------
+  # Cambio 3: receptor del webhook de resultados (Node.js + Express)
+  #
+  # Vive en la MISMA red que Moodle, asi que la URL a configurar en el plugin es
+  # http://webhook-receiver:3000/webhook  (por nombre de servicio).
+  # NO http://localhost:3000 : dentro del contenedor de Moodle, localhost es
+  # el propio contenedor de Moodle.
+  # ---------------------------------------------------------------------------
+  webhook-receiver:
+    build:
+      context: ./webhook-receiver
+    image: moodle-qa/webhook-receiver:1.0.0
+    container_name: moodle-webhook-receiver
+    restart: unless-stopped
+    environment:
+      PORT: "3000"
+      HOST: "0.0.0.0"
+      MAX_HISTORY: "100"
+      NODE_ENV: production
+    ports:
+      # Publicado tambien en el host para poder inspeccionar /deliveries
+      # desde el navegador durante las pruebas.
+      - "${WEBHOOK_PORT:-3000}:3000"
+    healthcheck:
+      # Node 22 trae fetch nativo: no hace falta curl en la imagen alpine.
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 15s
+    networks:
+      - moodle-net
+
+  # ---------------------------------------------------------------------------
+  # Cron de Moodle  --  OPCIONAL, apagado por defecto.
+  #
+  # NO hace falta en esta pila: la imagen de Bitnami YA arranca su propio cron
+  # (se ve en sus logs: "** Starting cron **" justo antes de "Starting Apache").
+  # Esta comprobado en vivo: el intento 1 se entrego con HTTP 200 sin que este
+  # contenedor llegara siquiera a arrancar.
+  #
+  # Se conserva para el caso de correr esta pila sobre una imagen de Moodle que
+  # no traiga cron. Al estar bajo un profile, `docker compose up -d` lo ignora.
+  # Para activarlo:  docker compose --profile cron up -d
+  #
+  # depends_on con service_started y NO service_healthy: el propio cron.sh
+  # espera a que Moodle este instalado, asi que atarlo a la salud del
+  # contenedor solo anade un punto de fallo.
+  # ---------------------------------------------------------------------------
+  moodle-cron:
+    profiles: ["cron"]
+    image: ${MOODLE_IMAGE}
+    container_name: moodle-cron
+    restart: unless-stopped
+    depends_on:
+      moodle:
+        condition: service_started
+      webhook-receiver:
+        condition: service_started
+    environment:
+      # Cada cuantos segundos se hace una pasada. 20 s da una demo agil sin
+      # castigar la CPU del portatil.
+      MOODLE_CRON_INTERVAL: "${MOODLE_CRON_INTERVAL:-20}"
+    volumes:
+      - moodle_data:/bitnami/moodle
+      - moodledata_data:/bitnami/moodledata
+      - ./plugins:/plugins
+      - ./docker/moodle/cron.sh:/moodle-cron.sh:ro
+    entrypoint: ["/bin/bash", "/moodle-cron.sh"]
+    # Sin esto, Docker anexaria el CMD de la imagen (run.sh de Bitnami) como
+    # argumento del script.
+    command: []
+    networks:
+      - moodle-net
+
+volumes:
+  postgres_data:
+  moodle_data:
+  moodledata_data:
+  pgadmin_data:
+  pgadmin_cfg:
+
+networks:
+  moodle-net:
+    driver: bridge
+    # Subred FIJA, no la que Docker elija al azar.
+    #
+    # Moodle 5.0 bloquea por defecto todo 172.16.0.0/12 en la seguridad de cURL,
+    # que es justo donde Docker crea sus bridges. Al fijar la subred podemos
+    # abrir en Moodle EXACTAMENTE este /16 (lo hace
+    # docker/moodle/init/20-quiz-tools-webhook.sh) y dejar el resto del rango
+    # privado bloqueado. Si la subred fuera aleatoria habria que abrir el /12
+    # entero, que es una invitacion al SSRF.
+    ipam:
+      config:
+        - subnet: 172.28.0.0/16

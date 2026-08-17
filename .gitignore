@@ -1,0 +1,18 @@
+# Dependencias
+node_modules/
+# Artefactos de QA
+tests-e2e/test-results/
+tests-e2e/playwright-report/
+tests-e2e/blob-report/
+tests-e2e/.auth/
+tests-e2e/.runtime/
+tests-e2e/node_modules/
+tests-e2e/playwright/.cache/
+tests-e2e/dist/
+# Entorno
+.env
+.env.local
+*.log
+# Sistema
+.DS_Store
+Thumbs.db

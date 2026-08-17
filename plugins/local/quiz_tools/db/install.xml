@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<XMLDB PATH="local/quiz_tools/db" VERSION="20260816" COMMENT="XMLDB file for Moodle local/quiz_tools"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:noNamespaceSchemaLocation="../../../lib/xmldb/xmldb.xsd"
+>
+  <TABLES>
+    <TABLE NAME="local_quiz_tools_focus" COMMENT="Conteo de perdidas de foco por intento de examen (Cambio 2).">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="attemptid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false" COMMENT="FK a quiz_attempts.id (NO a uniqueid)."/>
+        <FIELD NAME="focus_losses" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Numero acumulado de veces que el alumno salio de la pestana."/>
+        <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Timestamp de la primera perdida de foco registrada."/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+        <KEY NAME="fk_attemptid" TYPE="foreign-unique" FIELDS="attemptid" REFTABLE="quiz_attempts" REFFIELDS="id" COMMENT="Una fila por intento: genera un indice UNIQUE, base del upsert y defensa ante carreras."/>
+      </KEYS>
+    </TABLE>
+    <TABLE NAME="local_quiz_tools_wh_logs" COMMENT="Bitacora de cada INTENTO DE ENVIO del webhook de resultados (Cambio 3). Una fila por ejecucion de la adhoc task, no una por intento: si la tarea se reintenta 3 veces habra 3 filas y la traza del reintento queda visible.">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="attemptid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false" COMMENT="FK a quiz_attempts.id. NO es foreign-unique: hay N filas por intento."/>
+        <FIELD NAME="payload" TYPE="text" NOTNULL="true" SEQUENCE="false" COMMENT="JSON exacto que se envio en el cuerpo del POST. Se guarda tambien en los fallos para poder reproducir la peticion a mano."/>
+        <FIELD NAME="status" TYPE="char" LENGTH="10" NOTNULL="true" DEFAULT="failed" SEQUENCE="false" COMMENT="success | failed. Default failed: si algo revienta a mitad, el registro NO miente diciendo que se envio."/>
+        <FIELD NAME="http_code" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Codigo HTTP devuelto. 0 = nunca hubo respuesta (timeout, DNS, conexion rechazada)."/>
+        <FIELD NAME="response" TYPE="text" NOTNULL="false" SEQUENCE="false" COMMENT="Cuerpo de la respuesta (truncado) o el mensaje de error de transporte."/>
+        <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Timestamp del envio."/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+        <KEY NAME="fk_attemptid" TYPE="foreign" FIELDS="attemptid" REFTABLE="quiz_attempts" REFFIELDS="id" COMMENT="Genera el indice sobre attemptid, que es como se consulta la bitacora."/>
+      </KEYS>
+      <INDEXES>
+        <INDEX NAME="idx_timecreated" UNIQUE="false" FIELDS="timecreated" COMMENT="La pantalla de inspeccion ordena por fecha descendente."/>
+        <INDEX NAME="idx_status" UNIQUE="false" FIELDS="status" COMMENT="Para filtrar rapido los envios fallidos."/>
+      </INDEXES>
+    </TABLE>
+  </TABLES>
+</XMLDB>

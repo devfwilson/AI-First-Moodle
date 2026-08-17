@@ -1,0 +1,93 @@
+/* Aviso de penalización por período de gracia (Cambio 4).
+   Se inyecta con el hook before_standard_top_of_body_html_generation, es decir
+   por encima del contenido de la página. Sin este margen queda pegado a la
+   cabecera en Boost. */
+.quizaccess-gracepenalty-notice {
+    margin-top: 1rem;
+}
+
+.quizaccess-gracepenalty-notice .alert {
+    margin-bottom: 0;
+}
+
+/* La tabla de revisión muestra la nota ya penalizada; este resalte ayuda a
+   relacionar visualmente el aviso con la fila "Calificación". */
+.quizaccess-gracepenalty-notice .alert strong {
+    white-space: nowrap;
+}
+
+/* ---------------------------------------------------------------------------
+   Aviso vivo durante el intento (módulo AMD grace_notice).
+
+   El estado lo escribe el JS en data-gracepenalty-state; el CSS solo reacciona.
+   Así el mismo marcado sirve para las dos fases sin reconstruir el nodo.
+   --------------------------------------------------------------------------- */
+.quizaccess-gracepenalty-notice[data-gracepenalty-state="grace"] .alert,
+.quizaccess-gracepenalty-notice[data-gracepenalty-state="submitting"] .alert {
+    border-left: 4px solid #d9534f;
+}
+
+/* El JS recoloca el aviso dentro de la región principal (el hook lo inyecta al
+   principio del <body>, donde el scroll lo deja fuera de pantalla). Ya dentro
+   del contenido, en cuanto empieza la prórroga se queda fijo al desplazarse:
+   es el único momento en que el alumno no se lo puede perder.
+
+   El offset esquiva la barra de navegación fija de Boost; si el tema publica
+   --navbar-height se usa la suya. */
+.quizaccess-gracepenalty-notice[data-gracepenalty-state="grace"],
+.quizaccess-gracepenalty-notice[data-gracepenalty-state="submitting"] {
+    position: sticky;
+    top: calc(var(--navbar-height, 3.5rem) + 0.5rem);
+    z-index: 5;
+}
+
+/* Sin fondo propio, al quedar fijo se transparentaría sobre las preguntas. */
+.quizaccess-gracepenalty-notice[data-gracepenalty-state="grace"] .alert,
+.quizaccess-gracepenalty-notice[data-gracepenalty-state="submitting"] .alert {
+    background-color: #fff3cd;
+    box-shadow: 0 0.25rem 0.5rem rgba(0, 0, 0, 0.15);
+}
+
+/* ---------------------------------------------------------------------------
+   Marca sobre el temporizador del core.
+
+   El temporizador cuenta hasta el final de la prórroga (la regla de acceso
+   extendió el vencimiento), así que por sí solo no distingue las dos fases.
+   Al entrar en la prórroga el JS le añade .gracepenalty-timer-grace y esto lo
+   hace inconfundible: rojo, en negrita y con la etiqueta del descuento.
+   --------------------------------------------------------------------------- */
+#quiz-timer.gracepenalty-timer-grace {
+    color: #a72a26;
+    font-weight: 700;
+    border: 1px solid #d9534f;
+    border-radius: 0.25rem;
+    padding: 0.25rem 0.5rem;
+    animation: gracepenalty-pulse 2s ease-in-out infinite;
+}
+
+#quiz-timer.gracepenalty-timer-grace #quiz-time-left {
+    color: inherit;
+}
+
+.gracepenalty-timer-flag {
+    display: block;
+    margin-top: 0.15rem;
+    font-size: 0.75rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    color: #a72a26;
+}
+
+@keyframes gracepenalty-pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.65; }
+}
+
+/* Respetar a quien pidió no ver animaciones: el color y el borde ya
+   transmiten el estado sin necesidad del parpadeo. */
+@media (prefers-reduced-motion: reduce) {
+    #quiz-timer.gracepenalty-timer-grace {
+        animation: none;
+    }
+}
