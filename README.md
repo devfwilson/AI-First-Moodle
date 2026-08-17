@@ -12,7 +12,7 @@ Moodle en ningún punto.**
 - Docker Desktop (Windows/macOS) o Docker Engine + Compose v2
 - ~4 GB de RAM libres y ~3 GB de disco
 - Puertos libres: `8080`, `8443`, `5050`, `5432`, `3000`
-- Una API key de Gemini **solo** si se quiere probar el Cambio 1
+- Una API key de Gemini
 
 ## 2. Secuencia de ejecución, desde cero
 
@@ -89,7 +89,7 @@ Sirve para cualquier cambio de código o de esquema en los plugins. El
 |---|---|---|---|
 | Moodle | http://localhost:8080 | `admin` | `Admin*2026` |
 | pgAdmin 4 | http://localhost:5050 | `root@admin.com` | `admin` |
-| PostgreSQL (directo) | `localhost:5432` | `moodle` | `moodlepass` |
+| PostgreSQL (directo) | http://localhost:5432 | `moodle` | `moodlepass` |
 | Receptor de webhooks | http://localhost:3000 | — | — |
 
 ## 4. Estructura
@@ -224,8 +224,6 @@ pide el enunciado).
 
 **Cómo probarlo.** Rendir un intento cambiando de pestaña varias veces. El
 conteo aparece en la revisión del intento y en la tabla de intentos del informe.
-En la captura de la §6.4 se ve la fila **“Cambios de pestaña: 5”** con la
-etiqueta roja *Revisar*.
 
 ### 6.3 Cambio 3 · Notificación de resultado a un sistema externo
 
@@ -265,9 +263,6 @@ docker compose exec moodle php /bitnami/moodle/local/quiz_tools/cli/webhook.php 
 ```
 
 ### 6.4 Cambio 4 · Prórroga penalizada tras el límite de tiempo
-
-Subplugin **`quizaccess_gracepenalty`**. README completo:
-[`plugins/quiz/accessrule/gracepenalty/README.md`](plugins/quiz/accessrule/gracepenalty/README.md).
 
 #### Qué hace
 
